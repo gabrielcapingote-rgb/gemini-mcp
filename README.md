@@ -82,6 +82,8 @@ Set `MCP_TRANSPORT=http`, `GEMINI_API_KEY` and `MCP_AUTH_TOKEN` (any long random
 claude mcp add --transport http gemini https://YOUR_DOMAIN/mcp --header "Authorization: Bearer YOUR_TOKEN"
 ```
 
+If your client cannot send headers (for example a Claude app connector), use `https://YOUR_DOMAIN/mcp/YOUR_TOKEN` instead. The full link is then a secret, and it appears in request logs. Use a token made of letters and numbers so it needs no URL encoding.
+
 ---
 
 ## Available Tools
