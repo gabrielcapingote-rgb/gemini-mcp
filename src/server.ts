@@ -32,7 +32,46 @@ import { registerImageAnalyzeTool } from './tools/image-analyze.js'
 
 // Import Gemini client and logger
 import { initGeminiClient } from './gemini-client.js'
+import { startHttpServer } from './http.js'
 import { setupLogger, logger, LogLevel } from './utils/logger.js'
+
+function createServer(enabledGroups: ReturnType<typeof getEnabledToolGroups>): McpServer {
+  const server = new McpServer({
+    name: 'Gemini',
+    version: '0.7.2',
+  })
+
+  // Registry map of group ID -> register function
+  const toolRegistrations: Record<string, (server: McpServer) => void> = {
+    query: registerQueryTool,
+    brainstorm: registerBrainstormTool,
+    analyze: registerAnalyzeTool,
+    summarize: registerSummarizeTool,
+    'image-gen': registerImageGenTool,
+    'image-edit': registerImageEditTool,
+    'video-gen': registerVideoGenTool,
+    'code-exec': registerCodeExecTool,
+    search: registerSearchTool,
+    structured: registerStructuredTool,
+    youtube: registerYouTubeTool,
+    document: registerDocumentTool,
+    'url-context': registerUrlContextTool,
+    cache: registerCacheTool,
+    speech: registerSpeechTool,
+    'token-count': registerTokenCountTool,
+    'deep-research': registerDeepResearchTool,
+    'image-analyze': registerImageAnalyzeTool,
+  }
+
+  // Register tools based on configuration
+  for (const [groupId, registerFn] of Object.entries(toolRegistrations)) {
+    if (enabledGroups.has(groupId)) {
+      registerFn(server)
+    }
+  }
+
+  return server
+}
 
 export async function startMcpServer(argv: string[]): Promise<void> {
   // Parse command line arguments
@@ -133,40 +172,13 @@ For CLI mode, run: gemini --help
     // Initialize Gemini client
     await initGeminiClient()
 
-    // Create MCP server
-    const server = new McpServer({
-      name: 'Gemini',
-      version: '0.7.2',
-    })
-
-    // Registry map of group ID -> register function
-    const toolRegistrations: Record<string, (server: McpServer) => void> = {
-      query: registerQueryTool,
-      brainstorm: registerBrainstormTool,
-      analyze: registerAnalyzeTool,
-      summarize: registerSummarizeTool,
-      'image-gen': registerImageGenTool,
-      'image-edit': registerImageEditTool,
-      'video-gen': registerVideoGenTool,
-      'code-exec': registerCodeExecTool,
-      search: registerSearchTool,
-      structured: registerStructuredTool,
-      youtube: registerYouTubeTool,
-      document: registerDocumentTool,
-      'url-context': registerUrlContextTool,
-      cache: registerCacheTool,
-      speech: registerSpeechTool,
-      'token-count': registerTokenCountTool,
-      'deep-research': registerDeepResearchTool,
-      'image-analyze': registerImageAnalyzeTool,
+    // Serve over HTTP when deployed; stdio remains the default for local use
+    if (process.env.MCP_TRANSPORT === 'http') {
+      await startHttpServer(() => createServer(enabledGroups))
+      return
     }
 
-    // Register tools based on configuration
-    for (const [groupId, registerFn] of Object.entries(toolRegistrations)) {
-      if (enabledGroups.has(groupId)) {
-        registerFn(server)
-      }
-    }
+    const server = createServer(enabledGroups)
 
     // Start server with stdio transport
     const transport = new StdioServerTransport()

@@ -74,6 +74,16 @@ claude mcp add gemini -s user -- env GEMINI_API_KEY=YOUR_KEY GEMINI_OUTPUT_DIR=/
 
 ---
 
+## Remote (HTTP) Mode
+
+Set `MCP_TRANSPORT=http`, `GEMINI_API_KEY` and `MCP_AUTH_TOKEN` (any long random string), then run `node dist/index.js`. The MCP endpoint is `/mcp` on `PORT` (default 8080). File-based tools read and write the server's disk, not yours.
+
+```bash
+claude mcp add --transport http gemini https://YOUR_DOMAIN/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
 ## Available Tools
 
 ### gemini-query
