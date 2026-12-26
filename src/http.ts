@@ -23,14 +23,20 @@ export async function startHttpServer(createServer: () => McpServer): Promise<vo
     logger.error('Error: MCP_AUTH_TOKEN environment variable is required for HTTP transport')
     process.exit(1)
   }
-  const expected = digest(`Bearer ${token}`)
+  const expected = digest(token)
+  const matches = (candidate: string) => timingSafeEqual(digest(candidate), expected)
   const port = Number(process.env.PORT) || 8080
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = req.url?.split('?')[0]
     if (path === '/health') return send(res, 200, { status: 'ok' })
-    if (path !== '/mcp') return send(res, 404, { error: 'Not found. The MCP endpoint is /mcp' })
-    if (!timingSafeEqual(digest(req.headers.authorization ?? ''), expected)) {
+    if (path !== '/mcp' && !path?.startsWith('/mcp/')) {
+      return send(res, 404, { error: 'Not found. The MCP endpoint is /mcp' })
+    }
+    // Clients that cannot set headers put the token in the URL: /mcp/<token>
+    const bearer = req.headers.authorization?.match(/^Bearer (.*)$/)?.[1]
+    const authorized = path === '/mcp' ? bearer !== undefined && matches(bearer) : matches(path.slice('/mcp/'.length))
+    if (!authorized) {
       return send(res, 401, { error: 'Unauthorized' }, { 'www-authenticate': 'Bearer' })
     }
     // Stateless mode has no server-initiated stream or session to delete
